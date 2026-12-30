@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>MJO Affiliate Dashboard</title>
+    <meta name="claude:search"
+        content="Dashboard reporting affiliate TikTok Shop. Unggah file Excel report, lalu lihat GMV video dan LIVE, sample, kreator, dan produk dengan filter tanggal dan menu per bulan. Tampilan gelap dengan aksen merah muda, hijau limau, dan cyan.">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap"
+        rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #05090c;
+            --panel: #0d181d;
+            --ink: #fff;
+            --mute: #a9bcc4;
+            --pink: #fe2c55;
+            --lime: #b5e655;
+            --cyan: #25f4ee;
+            --yellow: #f7e23c;
+            box-sizing: border-box;
+            padding-top: env(safe-area-inset-top, 0px);
+            padding-bottom: env(safe-area-inset-bottom, 0px)
+        }
+
+        * {
+            box-sizing: inherit
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--ink);
+            font: 500 14px/1.5 'Plus Jakarta Sans', Arial, sans-serif
+        }
+
+        .side {
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            width: 224px;
+            background: var(--panel);
+            border-right: 1px solid #ffffff14;
+            padding: calc(20px + env(safe-area-inset-top, 0px)) 12px 20px
+        }
+
+        .logo {
+            font-weight: 800;
+            font-size: 18px;
+            padding: 0 10px 20px
+        }
+
+        .logo i {
+            font-style: normal;
+            background: var(--pink);
+            border-radius: 9px;
+            padding: 5px 8px;
+            margin-right: 8px;
+            font-size: 13px
+        }
+
+        .side nav {
+            display: grid;
+            gap: 4px
+        }
+
+        .side button {
+            text-align: left;
+            border: 0;
+            background: none;
+            color: var(--mute);
+            border-radius: 9px;
+            padding: 10px 12px
+        }
+
+        .side button[aria-current=page] {
+            background: #fe2c5522;
+            color: var(--ink);
+            box-shadow: inset 3px 0 var(--pink);
+            font-weight: 800
+        }
+
+        .wrap {
+            margin-left: 224px
+        }
+
+        header {
+            position: sticky;
+            top: env(safe-area-inset-top, 0px);
+            z-index: 5;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            padding: 12px 24px;
+            background: var(--bg);
+            border-bottom: 1px solid #ffffff14
+        }
+
+        h1 {
+            font-size: 20px;
+            font-weight: 800;
+            margin: 0 auto 0 0
+        }
+
+        h2 {
+            font-size: 15px;
+            font-weight: 800;
+            margin: 0 0 10px
+        }
+
+        main {
+            padding: 18px 24px
+        }
+
+        .row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            margin: 0 0 6px
+        }
+
+        input,
+        select,
+        button,
+        .up {
+            font: inherit;
+            color: var(--ink);
+            background: var(--panel);
+            border: 1px solid #ffffff24;
+            border-radius: 9px;
+            padding: 8px 12px
+        }
+
+        button,
+        .up {
+            cursor: pointer
+        }
+
+        .up {
+            background: var(--pink);
+            border: 0;
+            font-weight: 800
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--cyan)
+        }
+
+        .kpis,
+        .two {
+            display: grid;
+            gap: 12px;
+            grid-template-columns: repeat(3, minmax(0, 1fr))
+        }
+
+        .two {
+            grid-template-columns: repeat(auto-fit, minmax(340px, 1fr))
+        }
+
+        .card {
+            background: var(--panel);
+            border: 1px solid #ffffff14;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            min-width: 0;
+            overflow-x: auto
+        }
+
+        .kpis .card {
+            margin: 0;
+            border-top: 3px solid var(--lime)
+        }
+
+        .kpis {
+            margin-bottom: 12px
+        }
+
+        .kpis b {
+            display: block;
+            font-size: 24px;
+            font-weight: 800
+        }
+
+        .kpis span,
+        small {
+            color: var(--mute)
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse
+        }
+
+        td,
+        th {
+            text-align: left;
+            padding: 9px 8px;
+            border-bottom: 1px solid #ffffff14;
+            vertical-align: top
+        }
+
+        th {
+            color: var(--mute);
+            font-size: 12px
+        }
+
+        td.n,
+        th.n {
+            text-align: right;
+            white-space: nowrap
+        }
+
+        .warn {
+            color: var(--yellow)
+        }
+
+        svg {
+            width: 100%;
+            height: 220px;
+            display: block;
+            margin: 8px 0
+        }
+
+        #menu,
+        #shade {
+            display: none
+        }
+
+        .wrap {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh
+        }
+
+        main {
+            flex: 1;
+            min-width: 0
+        }
+
+        footer {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 20px;
+            justify-content: center;
+            text-align: center;
+            padding: 16px 24px;
+            border-top: 1px solid #ffffff14;
+            color: var(--mute);
+            font-size: 12px
+        }
+
+        .side {
+            overflow-y: auto;
+            z-index: 20
+        }
+
+        @media screen and (max-width:1024px) {
+            #menu {
+                display: block;
+                font-size: 18px;
+                line-height: 1;
+                min-width: 44px;
+                min-height: 44px
+            }
+
+            .side {
+                width: min(280px, 82vw);
+                transform: translateX(-100%);
+                visibility: hidden;
+                transition: transform .2s, visibility .2s
+            }
+
+            body.open {
+                overflow: hidden
+            }
+
+            body.open .side {
+                transform: none;
+                visibility: visible
+            }
+
+            body.open #shade {
+                display: block;
+                position: fixed;
+                inset: 0;
+                background: #000a;
+                z-index: 15
+            }
+
+            .wrap {
+                margin: 0
+            }
+
+            header,
+            main,
+            footer {
+                padding-left: 14px;
+                padding-right: 14px
+            }
+
+            h1 {
+                font-size: 17px
+            }
+
+            .side button,
+            .side summary,
+            input,
+            select,
+            header .up,
+            .more summary {
+                min-height: 44px
+            }
+
+            .two {
+                grid-template-columns: minmax(0, 1fr)
+            }
+
+            td {
+                min-width: 90px
+            }
+        }
+
+        @media screen and (max-width:640px) {
+            header {
+                gap: 8px
+            }
+
+            h1 {
+                flex: 1;
+                margin: 0;
+                min-width: 0
+            }
+
+            #rep {
+                order: 2;
+                flex: 1 1 100%;
+                min-width: 0
+            }
+
+            header .up {
+                order: 3;
+                flex: 1;
+                text-align: center
+            }
+
+            .more {
+                order: 4
+            }
+
+            #pdf {
+                order: 3
+            }
+
+            .row>label {
+                flex: 1 1 40%;
+                min-width: 0
+            }
+
+            .row>label input[type=date],
+            .row>label select {
+                width: 100%
+            }
+
+            .row>label:has([type=checkbox]) {
+                flex-basis: 100%
+            }
+
+            .row>label [type=checkbox] {
+                min-height: 0
+            }
+
+            .kpis {
+                grid-template-columns: repeat(2, minmax(0, 1fr))
+            }
+
+            .kpis b {
+                font-size: 18px
+            }
+
+            .hero b {
+                font-size: 28px
+            }
+
+            .card {
+                padding: 12px
+            }
+
+            .leg {
+                flex-wrap: wrap;
+                gap: 12px
+            }
+
+            td,
+            th {
+                padding: 8px 5px;
+                font-size: 12px
+            }
+        }
+
+        @media(prefers-reduced-motion:reduce) {
+            .side {
+                transition: none
+            }
+        }
+
+        .hero {
+            border-color: var(--pink);
+            background: linear-gradient(120deg, #fe2c5526, var(--panel))
+        }
+
+        .hero b {
+            display: block;
+            font-size: 36px;
+            font-weight: 800
+        }
+
+        .hero span {
+            color: var(--mute)
+        }
+
+        .split {
+            height: 14px;
+            border-radius: 7px;
+            background: var(--cyan);
+            overflow: hidden
+        }
+
+        .split i {
+            display: block;
+            height: 100%;
+            background: var(--pink)
+        }
+
+        .leg {
+            display: flex;
+            gap: 24px;
+            margin-top: 8px
+        }
+
+        .leg em {
+            display: inline-block;
+            width: 9px;
+            height: 9px;
+            border-radius: 2px;
+            background: var(--pink);
+            margin-right: 6px
+        }
+
+        .leg em.c {
+            background: var(--cyan)
+        }
+
+        .tag {
+            display: inline-block;
+            border-radius: 6px;
+            padding: 1px 8px;
+            font-size: 12px;
+            font-weight: 800;
+            background: #ffffff1c
+        }
+
+        .HIGH,
+        .gE {
+            background: var(--pink)
+        }
+
+        .MEDIUM,
+        .gC {
+            background: var(--yellow);
+            color: #111
+        }
+
+        .gA,
+        .gB {
+            background: var(--lime);
+            color: #111
+        }
+
+        summary {
+            cursor: pointer;
+            list-style: none
+        }
+
+        #addbox summary {
+            color: var(--lime);
+            padding: 10px 12px
+        }
+
+        #addbox input,
+        #addbox button {
+            width: 100%;
+            margin-bottom: 6px
+        }
+
+        .more {
+            position: relative
+        }
+
+        .more summary {
+            border: 1px solid #ffffff24;
+            border-radius: 9px;
+            padding: 8px 14px;
+            background: var(--panel)
+        }
+
+        .more button {
+            position: absolute;
+            right: 0;
+            top: 46px;
+            white-space: nowrap;
+            color: var(--pink)
+        }
+
+        #info {
+            display: block;
+            margin-bottom: 10px
+        }
+
+        @media print {
+
+            .side,
+            header select,
+            header button,
+            header .up,
+            .more,
+            .row {
+                display: none !important
+            }
+
+            .wrap {
+                margin: 0
+            }
+
+            header {
+                position: static
+            }
+
+            * {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact
+            }
+
+            .card {
+                break-inside: auto
+            }
+
+            tr {
+                break-inside: avoid
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="shade"></div>
+    <aside class="side" id="side">
+        <div class="logo"><i>MJO</i>Affiliate</div><small>Brand</small>
+        <nav id="brands"></nav>
+        <details id="addbox">
+            <summary>+ Tambah brand</summary><input id="nb" placeholder="Nama brand baru"
+                aria-label="Nama brand baru"><button id="add">Simpan</button>
+        </details><br><small>Menu</small>
+        <nav id="nav"></nav>
+    </aside>
+    <div class="wrap">
+        <header><button id="menu" aria-label="Buka menu" aria-expanded="false">☰</button>
+            <h1 id="title">Ringkasan</h1><select id="rep" aria-label="Report"></select><label class="up">Unggah
+                report<input id="file" type="file" accept=".xlsx" hidden></label><button id="pdf">Cetak / PDF</button>
+            <details class="more">
+                <summary aria-label="Menu lainnya">⋯</summary><button id="del">Hapus</button>
+            </details>
+        </header>
+        <main><small id="info"></small>
+            <div id="msg" class="warn" role="status"></div>
+            <div id="app"></div>
+        </main>
+        <footer><span>© 2027 MJO Management</span></footer>
+    </div>
+    <script>
+        const $ = i => document.getElementById(i), KEY = 'mjo-v1'; let db = {}, brand, sel = '', from, to, tab = 'all', after = false, view = 'ringkasan';
+        const ICON = {ringkasan: '▦', sample: '◎', konten: '▶', produk: '◆', skor: '★'};
+        const VIEWS = {ringkasan: 'Ringkasan', sample: 'Sample & follow-up', konten: 'Kreator & konten', produk: 'Produk', skor: 'Creator Scoring'};
+        try {db = JSON.parse(localStorage.getItem(KEY)) || {}} catch (e) { }
+        const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+        const num = v => typeof v == 'number' ? v : +String(v ?? '').replace(/[^\d-]/g, '') || 0;
+        const rp = n => 'Rp' + Math.round(n).toLocaleString('id-ID'), f = n => n.toLocaleString('id-ID'), low = s => String(s ?? '').trim().replace(/^@/, '').toLowerCase();
+        const pad = n => String(n).padStart(2, '0');
+        function day(v) {
+            if (v instanceof Date) {const d = new Date(+v + 43200000 * 0); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())}
+            const s = String(v ?? ''); let m = s.match(/^(\d{4})-(\d\d)-(\d\d)/); if (m) return m[0]; m = s.match(/^(\d\d)\/(\d\d)\/(\d{4})/); return m ? m[3] + '-' + m[1] + '-' + m[2] : ''
+        }
+        function parse(wb) {
+            const get = (n, need = true) => {const s = wb.Sheets[n]; if (!s) {if (need) throw Error('Sheet "' + n + '" tidak ada.'); return []} return XLSX.utils.sheet_to_json(s, {defval: ''})};
+            const col = (r, p) => {const k = Object.keys(r).find(k => k.startsWith(p)); return k ? r[k] : ''};
+            const rows = (n, id, t, date, g, o) => get(n).filter(r => /^\d+$/.test(String(r[id]).trim())).map(r => ({t, c: low(r['Creator name']), d: day(r[date]), g: num(col(r, g)), o: num(col(r, o)), v: num(t == 'Video' ? r['Tayangan video'] : r['Impresi']), k: num(r['Klik produk di video']), n: String(r[t == 'Video' ? 'Video title' : 'LIVE title'] || '').slice(0, 70)}));
+            const set = wb.Sheets['00 Guide & Settings'] || {};
+            const c = {
+                items: [...rows('SV', 'Video ID', 'Video', 'Post date', 'GMV dari video', 'Pesanan dari video'), ...rows('LV', 'LIVE ID', 'LIVE', 'LIVE start', 'GMV dari LIVE', 'Pesanan dari LIVE')],
+                samples: get('Sample').filter(r => r.Username).map(r => ({c: low(r.Username), d: day(r['Created Time']), s: String(r['Status Final']), id: String(r['Order ID']), p: String(r['Product Name']).slice(0, 60)})),
+                reach: [...new Set(get('Reachout', false).map(r => low(r['TikTok Username'])).filter(Boolean))],
+                products: get('PD', false).filter(r => /^\d+$/.test(String(r['Product ID']))).map(r => ({n: String(r['Product name']).slice(0, 70), g: num(col(r, 'GMV dari kreator')), q: num(col(r, 'Produk yang terjual'))})),
+                score: get('Creator Scoring', false).filter(r => /^[A-E]$/.test(r.Grade)).map(r => ({c: r.Username, g: num(Math.round(r['Eligible Video GMV'] || 0)), v: num(r['Unique Valid Videos']), s: Math.round(r['Final Score'] * 10) / 10 || 0, grade: r.Grade})),
+                alloc: get('Product Analysis', false).filter(r => r['Product Name']).map(r => ({n: String(r['Product Name']).slice(0, 70), g: Math.round(+r['Total Allocated Affiliate GMV'] || 0), sm: num(r['Sample Creators'])})),
+                finds: get('Key Findings', false).filter(r => r.Finding).map(r => ({p: r.Priority, t: r.Finding, e: String(typeof r['Evidence / Metric'] == 'number' && r['Evidence / Metric'] <= 1 ? Math.round(r['Evidence / Metric'] * 100) + '%' : r['Evidence / Metric']), a: r['Recommended Action']})),
+                from: day(set.B6 && set.B6.v), to: day(set.B7 && set.B7.v)
+            };
+            const ds = c.items.map(i => i.d).filter(Boolean).sort(); c.from = c.from || ds[0]; c.to = c.to || ds[ds.length - 1]; return c
+        }
+        $('file').onchange = async e => {
+            const file = e.target.files[0]; if (!file) return; $('msg').textContent = 'Membaca file…';
+            try {
+                const data = parse(XLSX.read(await file.arrayBuffer(), {cellDates: true}));
+                if (!brand) throw Error('tambah atau pilih brand dulu.'); sel = file.name; data.at = Date.now(); db[brand].files[sel] = data; reset(); $('msg').textContent = '';
+                save(); render()
+            }
+            catch (x) {$('msg').textContent = 'Gagal membaca: ' + x.message} e.target.value = ''
+        };
+        function merge(a, b) {
+            if (!a) return b; const keep = x => x.d ? x.d < b.from || x.d > b.to : a.to < b.from || a.from > b.to;
+            return {...b, score: b.score?.length ? b.score : a.score, alloc: b.alloc?.length ? b.alloc : a.alloc, finds: b.finds?.length ? b.finds : a.finds, items: [...a.items.filter(keep), ...b.items], samples: [...a.samples.filter(keep), ...b.samples], reach: [...new Set([...a.reach, ...b.reach])], from: a.from < b.from ? a.from : b.from, to: a.to > b.to ? a.to : b.to}
+        }
+        function current() {const b = db[brand]; if (!b) return; if (sel) return b.files[sel]; const a = Object.values(b.files).sort((x, y) => (x.at || 0) - (y.at || 0)); return a.length ? a.reduce(merge, null) : undefined}
+        function save() {try {localStorage.setItem(KEY, JSON.stringify(db))} catch (e) {$('msg').textContent = 'Perubahan tidak bisa disimpan di browser ini.'} }
+        function reset() {const d = current(); tab = 'all'; if (d) {from = d.from; to = d.to} }
+        $('rep').onchange = e => {sel = e.target.value; armed = false; reset(); render()};
+        const drawer = o => {document.body?.classList.toggle('open', o); $('menu').ariaExpanded = String(o)};
+        $('menu').onclick = () => drawer(true); $('shade').onclick = () => drawer(false);
+        $('side').onclick = e => {if (e.target.closest('[data-v],[data-b]')) drawer(false)};
+        document.onkeydown = e => {if (e.key == 'Escape') drawer(false)};
+        $('pdf').onclick = () => window.print(); if (/claude/.test(location.hostname)) $('pdf').hidden = true;
+        $('add').onclick = () => {$('addbox').open = false; const n = $('nb').value.trim().toUpperCase(); if (!n) return; db[n] = db[n] || {files: {}}; brand = n; sel = ''; $('nb').value = ''; $('msg').textContent = ''; save(); reset(); render()};
+        let armed = false; $('del').onclick = () => {if (!brand) return; if (!armed) {armed = true; $('del').textContent = 'Klik lagi untuk hapus ' + (sel ? 'report ini' : 'brand ' + brand); return } armed = false; if (sel) delete db[brand].files[sel]; else {delete db[brand]; brand = Object.keys(db)[0]} sel = ''; save(); reset(); render()};
+        const table = (h, r) => `<table><tr>${h.map((x, i) => `<th class="${i ? 'n' : ''}">${x}</th>`).join('')}</tr>${r.map(a => `<tr>${a.map((x, i) => `<td class="${i ? 'n' : ''}">${x}</td>`).join('')}</tr>`).join('') || '<tr><td>Tidak ada data di rentang ini.</td></tr>'}</table>`;
+        const bar2 = (title, a, an, b, bn) => {const p = Math.round(a / ((a + b) || 1) * 100); return `<div class="card"><h2>${title}</h2><div class="split"><i style="width:${p}%"></i></div><div class="leg"><span><em></em>${an} ${p}%<br><b>${rp(a)}</b></span><span><em class="c"></em>${bn} ${100 - p}%<br><b>${rp(b)}</b></span></div></div>`};
+        function enhance() {
+            document.querySelectorAll('#app table').forEach(t => {
+                const rows = [...t.rows].slice(1); let all = false, q = '', dir = 1;
+                const box = document.createElement('div'); box.className = 'row'; const inp = document.createElement('input'); inp.placeholder = 'Cari…'; const btn = document.createElement('button'); box.append(inp, btn);
+                const show = () => {let n = 0; rows.forEach(x => {const ok = x.textContent.toLowerCase().includes(q); x.hidden = !ok || (!all && !q && n >= 10); if (ok) n++}); btn.textContent = all ? 'Ringkas' : 'Lihat semua (' + rows.length + ')'};
+                if (rows.length > 10) {t.before(box); inp.oninput = () => {q = inp.value.toLowerCase(); show()}; btn.onclick = () => {all = !all; show()}; show()}
+                [...t.rows[0].cells].forEach((h, i) => {
+                    h.style.cursor = 'pointer'; h.title = 'Urutkan'; h.onclick = () => {
+                        dir = -dir; const val = x => {const c = x.cells[i]?.textContent || ''; return /^(Rp)?[\d.,%]+$/.test(c) ? +c.replace(/[^\d]/g, '') : c};
+                        rows.sort((a, b) => {const x = val(a), y = val(b); return (x > y ? 1 : x < y ? -1 : 0) * dir}).forEach(x => t.tBodies[0].append(x)); show()
+                    }
+                })
+            })
+        }
+        function render() {
+            $('nav').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}" ${view == k ? 'aria-current="page"' : ''}><span aria-hidden="true">${ICON[k]}</span> ${v}</button>`).join(''); $('title').textContent = (brand ? brand + ' · ' : '') + VIEWS[view];
+            document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {view = b.dataset.v; render()});
+            $('brands').innerHTML = Object.keys(db).map(b => `<button data-b="${esc(b)}" ${b == brand ? 'aria-current="page"' : ''}>${esc(b)}</button>`).join('') || '<small>Belum ada</small>';
+            document.querySelectorAll('[data-b]').forEach(x => x.onclick = () => {brand = x.dataset.b; reset(); render()});
+            $('del').textContent = sel ? 'Hapus report ini' : 'Hapus brand ini'; armed = false;
+            const ats = brand ? Object.entries(db[brand].files).filter(([n]) => !sel || n == sel).map(([, x]) => x.at || 0) : []; const at = Math.max(0, ...ats); $('info').textContent = at ? 'Terakhir diunggah: ' + new Date(at).toLocaleString('id-ID', {dateStyle: 'long', timeStyle: 'short'}) : '';
+            const files = brand ? Object.keys(db[brand].files) : []; $('rep').innerHTML = '<option value="">Semua report</option>' + files.map(n => `<option ${n == sel ? 'selected' : ''} value="${esc(n)}">${esc(n)}</option>`).join('');
+            const d = current(); if (!d) {$('app').innerHTML = `<div class="card"><h2>Mulai dalam 3 langkah</h2>${[['Tambah brand', brand], ['Unggah report .xlsx', 0], ['Lihat hasil di menu samping', 0]].map(([t, ok], i) => `<p><span class="tag ${ok ? 'gA' : ''}">${ok ? '✓' : i + 1}</span> ${t}</p>`).join('')}<small>File dibaca dan disimpan di browser ini saja.</small></div>`; return }
+            const first = {}; d.samples.forEach(s => {if (s.d && (!first[s.c] || s.d < first[s.c])) first[s.c] = s.d});
+            const full = from <= d.from && to >= d.to, inR = x => x ? x >= from && x <= to : full;
+            const it = d.items.filter(i => inR(i.d)), isS = i => i.c in first && (!after || (i.d && i.d >= first[i.c]));
+            const sum = (a, k = 'g') => a.reduce((t, x) => t + x[k], 0), V = it.filter(i => i.t == 'Video'), L = it.filter(i => i.t == 'LIVE'), S = it.filter(isS), N = it.filter(i => !isS(i));
+            const months = [...new Set([...d.items.map(i => i.d.slice(0, 7)), d.from.slice(0, 7)])].filter(Boolean).sort();
+            const smp = d.samples.filter(s => inR(s.d)), reach = new Set(d.reach), pending = smp.filter(s => s.s == 'BELUM POST');
+            const by = {}; it.forEach(i => {const c = by[i.c] || (by[i.c] = {c: i.c, g: 0, o: 0, n: 0}); c.g += i.g; c.o += i.o; c.n++});
+            const top = Object.values(by).sort((a, b) => b.g - a.g);
+            const early = V.filter(i => i.g > 0 && i.c in first && i.d && i.d < first[i.c]);
+            const days = {}; it.forEach(i => {if (!i.d) return; const x = days[i.d] || (days[i.d] = {Video: 0, LIVE: 0}); x[i.t] += i.g});
+            const ks = Object.keys(days).sort(), max = Math.max(1, ...ks.map(k => days[k].Video + days[k].LIVE)), w = 1000 / Math.max(ks.length, 1);
+            const bars = ks.map((k, n) => {const v = days[k].Video / max * 160, l = days[k].LIVE / max * 160; return `<g><title>${k}: Video ${rp(days[k].Video)}, LIVE ${rp(days[k].LIVE)}</title><rect x="${n * w}" y="${170 - v}" width="${w * .75}" height="${v}" fill="#fe2c55"/><rect x="${n * w}" y="${170 - v - l}" width="${w * .75}" height="${l}" fill="#25f4ee"/></g>`}).join('');
+            const kp = [['Total GMV', rp(sum(it))], ['GMV video', rp(sum(V))], ['GMV LIVE', rp(sum(L))], ['Pesanan', f(sum(it, 'o'))], ['Video diposting', f(V.length)], ['Sesi LIVE', f(L.length)]];
+            const bar = `<div class="row"><label>Periode <select id="per"><option value="all">Semua periode</option>${months.map(m => `<option value="${m}" ${tab == m ? 'selected' : ''}>${new Date(m + '-02').toLocaleDateString('id-ID', {month: 'long', year: 'numeric'})}</option>`).join('')}${tab ? '' : '<option selected disabled>Rentang khusus</option>'}</select></label><label>Dari <input type="date" id="from" value="${from}"></label><label>Sampai <input type="date" id="to" value="${to}"></label><label><input type="checkbox" id="after" ${after ? 'checked' : ''}> Sample hanya konten setelah order</label></div>`;
+            const V_ = {};
+            V_.ringkasan = `<p><small>Filter memakai tanggal posting video dan mulai LIVE, bukan tanggal transaksi. Konten tanpa tanggal hanya dihitung pada periode penuh.</small></p>
+<div class="card hero"><span>Total GMV affiliate</span><b>${rp(sum(it))}</b><small>Video ${Math.round(sum(V) / (sum(it) || 1) * 100)}% · LIVE ${Math.round(sum(L) / (sum(it) || 1) * 100)}% · ${f(sum(it, 'o'))} pesanan</small></div>
+<div class="kpis">${kp.slice(1).map(k => `<div class="card"><span>${k[0]}</span><b>${k[1]}</b></div>`).join('')}</div>
+<div class="card" style="margin-top:12px"><h2>Perlu perhatian</h2>${pending.length ? `<p><span class="tag HIGH">HIGH</span> ${pending.length} sample belum diposting. Lihat menu Sample.</p>` : ''}<p><span class="tag MEDIUM">INFO</span> Posting rate sample: ${smp.length ? Math.round((smp.length - pending.length) / smp.length * 100) + '%' : '-'}</p>${(d.finds || []).filter(x => !/belum posting|posting rate/i.test(x.t)).map(x => `<p><span class="tag ${esc(x.p)}">${esc(x.p)}</span> <b>${esc(x.t)}</b>: ${esc(x.e)}<br><small>${esc(x.a)} (seluruh periode report)</small></p>`).join('')}</div>
+<div class="two">${bar2('Video vs LIVE', sum(V), 'Video', sum(L), 'LIVE')}${bar2('Sample vs non-sample', sum(S), 'Sample', sum(N), 'Non-sample')}</div>
+<div class="card" style="margin-top:10px"><h2>GMV per tanggal posting</h2><div class="leg"><span><em></em>Video</span><span><em class="c"></em>LIVE</span></div><small>Puncak sumbu: ${rp(max)}. Garis bantu tiap 25%.</small><svg viewBox="0 0 1000 170" preserveAspectRatio="none">${[10, 50, 90, 130, 170].map(y => `<line x1="0" x2="1000" y1="${y}" y2="${y}" stroke="#ffffff18"/>`).join('')}${bars}</svg><small>${ks[0] || ''} sampai ${ks[ks.length - 1] || ''}</small></div>
+${early.length ? `<div class="card warn">${early.length} video ber-GMV (${rp(sum(early))}) diposting sebelum order sample kreatornya. Cek sebelum diklaim sebagai hasil sample.</div>` : ''}
+`;
+            V_.sample = `<div class="two"><div class="card"><h2>Sample vs non-sample</h2>${table(['Metrik', 'Sample', 'Non-sample', '% Sample'], [['Kreator', x => new Set([...x.map(i => i.c), ...(x === S ? smp.map(q => q.c) : [])]).size], ['Video', x => x.filter(i => i.t == 'Video').length], ['Tayangan video', x => sum(x.filter(i => i.t == 'Video'), 'v')], ['Klik produk video', x => sum(x.filter(i => i.t == 'Video'), 'k')], ['GMV video', x => sum(x.filter(i => i.t == 'Video')), 1], ['Pesanan video', x => sum(x.filter(i => i.t == 'Video'), 'o')], ['Sesi LIVE', x => x.filter(i => i.t == 'LIVE').length], ['Impresi LIVE', x => sum(x.filter(i => i.t == 'LIVE'), 'v')], ['GMV LIVE', x => sum(x.filter(i => i.t == 'LIVE')), 1], ['Pesanan LIVE', x => sum(x.filter(i => i.t == 'LIVE'), 'o')]].map(([n, fn, m]) => {const a = fn(S) || 0, b = fn(N) || 0, F = m ? rp : f; return [n, F(a), F(b), Math.round(a / ((a + b) || 1) * 100) + '%']}))}</div>
+<div class="card"><h2>Sample dan reachout</h2>${table(['Metrik', 'Jumlah'], [['Kreator di Reachout MJO (semua periode)', f(d.reach.length)], ['Baris sample di rentang ini', f(smp.length)], ['Unique Order ID', f(new Set(smp.map(s => s.id)).size)], ['Unique sample creators', f(new Set(smp.map(s => s.c)).size)], ['Posting rate', smp.length ? Math.round((smp.length - pending.length) / smp.length * 100) + '%' : '-'], ['Penerima sample dari Reachout MJO', f(new Set(smp.filter(s => reach.has(s.c)).map(s => s.c)).size)], ['Sudah posting', f(smp.length - pending.length)], ['Belum posting', f(pending.length)]])}</div></div>
+`;
+            V_.konten = `<div class="card"><h2>Performa kreator</h2>${table(['Kreator', 'Konten', 'Pesanan', 'GMV'], top.map(c => [esc(c.c), c.n, c.o, rp(c.g)]))}</div>
+`;
+            const follow = `<div class="card"><h2>Perlu di-follow up</h2>${table(['Kreator dan produk', 'Order'], pending.map(s => [esc(s.c) + '<br><small>' + esc(s.p) + '</small>', s.d]))}</div>
+<div class="card"><h2>Konten ber-GMV</h2>${table(['Konten', 'Jenis', 'Tanggal', 'GMV'], it.filter(i => i.g > 0).sort((a, b) => b.g - a.g).map(i => [esc(i.c) + '<br><small>' + esc(i.n) + '</small>', i.t, i.d || '-', rp(i.g)]))}</div>
+`;
+            V_.sample += follow;
+            V_.skor = `<div class="card"><h2>Creator Scoring</h2><small>Dari report terbaru, seluruh periode (tidak ikut filter). A: skor ≥90, B: 80 sampai &lt;90, C: ber-GMV &lt;80, D: GMV 0 ada video, E: tanpa video valid.</small><div class="row">${[...'ABCDE'].map(g => `<span class="tag g${g}">${g}: ${(d.score || []).filter(x => x.grade == g).length}</span>`).join('')}</div>${table(['Kreator', 'Grade', 'Skor', 'Video', 'GMV video'], [...(d.score || [])].sort((a, b) => b.s - a.s).map(x => [esc(x.c), `<span class="tag g${x.grade}">${x.grade}</span>`, x.s, x.v, rp(x.g)]))}</div>`;
+            V_.produk = `<div class="card"><h2>GMV affiliate per produk (Video + LIVE)</h2><small>Dari report terbaru, seluruh periode. GMV konten multi-produk tidak dialokasikan.</small>${table(['Produk', 'Kreator sample', 'GMV affiliate'], [...(d.alloc || [])].sort((a, b) => b.g - a.g).map(x => [esc(x.n), x.sm, rp(x.g)]))}</div><div class="card"><h2>Produk</h2><small>Dari sheet PD: total periode export dari report terbaru yang dipilih, tidak ikut filter tanggal.</small>${table(['Produk', 'Terjual', 'GMV'], [...d.products].sort((a, b) => b.g - a.g).map(p => [esc(p.n), f(p.q), rp(p.g)]))}</div>`;
+            const noBar = view == 'produk' || view == 'skor'; const stale = (view == 'skor' && !d.score?.length) || (view == 'produk' && !d.alloc?.length); $('app').innerHTML = (stale ? '<div class="card warn">Data ini belum memuat bagian tersebut. Klik Unggah report dan pilih lagi file .xlsx-nya. Kalau tetap kosong, cek sheet Creator Scoring dan Product Analysis di file itu.</div>' : '') + (noBar ? '' : bar) + V_[view]; enhance();
+            if (noBar) return;
+            $('per').onchange = e => {tab = e.target.value; if (tab == 'all') {from = d.from; to = d.to} else {const [y, m] = tab.split('-'); from = tab + '-01'; to = tab + '-' + pad(new Date(y, m, 0).getDate())} render()};
+            for (const id of ['from', 'to']) $(id).onchange = e => {if (!e.target.value) return; id == 'from' ? from = e.target.value : to = e.target.value; tab = ''; render()};
+            $('after').onchange = e => {after = e.target.checked; render()}
+        }
+        for (const k in db) if (db[k].items) db[k] = {files: {'Report awal': db[k]}};
+        brand = Object.keys(db)[0]; if (brand) reset(); render();
+    </script>
+</body>
+
+</html>
