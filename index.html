@@ -615,10 +615,12 @@
             if (v instanceof Date) { const d = new Date(+v + 43200000 * 0); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) }
             const s = String(v ?? ''); let m = s.match(/^(\d{4})-(\d\d)-(\d\d)/); if (m) return m[0]; m = s.match(/^(\d\d)\/(\d\d)\/(\d{4})/); return m ? m[3] + '-' + m[1] + '-' + m[2] : ''
         }
+        const ALIAS = [['Creator video-attributed GMV', 'GMV dari video afiliasi'], ['Video-attributed orders', 'Pesanan dari video'], ['Video views', 'Tayangan video'], ['Video product clicks', 'Klik produk di video'], ['Creator LIVE-attributed GMV', 'GMV dari LIVE kreator'], ['LIVE-attributed orders', 'Pesanan dari LIVE'], ['Impressions', 'Impresi'], ['Creator-attributed GMV', 'GMV dari kreator'], ['Creator-attributed items sold', 'Produk yang terjual dari kreator']];
         function parse(wb) {
-            const get = (n, need = true) => { const s = wb.Sheets[n]; if (!s) { if (need) throw Error('Sheet "' + n + '" tidak ada.'); return [] } return XLSX.utils.sheet_to_json(s, { defval: '' }) };
+            const get = (n, need = true) => { const s = wb.Sheets[n]; if (!s) { if (need) throw Error('Sheet "' + n + '" tidak ada.'); return [] } return XLSX.utils.sheet_to_json(s, { defval: '' }).map(r => { for (const [en, id] of ALIAS) if (en in r && !(id in r)) r[id] = r[en]; return r }) };
+            for (const [n, c] of [['SV', 'GMV dari video'], ['LV', 'GMV dari LIVE']]) { const x = get(n)[0]; if (x && !Object.keys(x).some(k => k.startsWith(c))) throw Error('kolom GMV di sheet ' + n + ' tidak dikenali.') }
             const col = (r, p) => { const k = Object.keys(r).find(k => k.startsWith(p)); return k ? r[k] : '' };
-            const rows = (n, id, t, date, g, o) => get(n).filter(r => /^\d+$/.test(String(r[id]).trim())).map(r => ({ t, c: low(r['Creator name']), d: day(r[date]), g: num(col(r, g)), o: num(col(r, o)), v: num(t == 'Video' ? r['Tayangan video'] : r['Impresi']), k: num(r['Klik produk di video']), n: String(r[t == 'Video' ? 'Video title' : 'LIVE title'] || '').slice(0, 70) }));
+            const rows = (n, id, t, date, g, o) => get(n).filter(r => /^\d+$/.test(String(r[id]).trim())).map(r => ({ t, c: low(r['Creator name']), d: day(col(r, date)), g: num(col(r, g)), o: num(col(r, o)), v: num(t == 'Video' ? r['Tayangan video'] : r['Impresi']), k: num(r['Klik produk di video']), n: String(r[t == 'Video' ? 'Video title' : 'LIVE title'] || '').slice(0, 70) }));
             const set = wb.Sheets['00 Guide & Settings'] || {};
             const c = {
                 items: [...rows('SV', 'Video ID', 'Video', 'Post date', 'GMV dari video', 'Pesanan dari video'), ...rows('LV', 'LIVE ID', 'LIVE', 'LIVE start', 'GMV dari LIVE', 'Pesanan dari LIVE')],
@@ -630,7 +632,8 @@
                 finds: get('Key Findings', false).filter(r => r.Finding).map(r => ({ p: r.Priority, t: r.Finding, e: String(typeof r['Evidence / Metric'] == 'number' && r['Evidence / Metric'] <= 1 ? Math.round(r['Evidence / Metric'] * 100) + '%' : r['Evidence / Metric']), a: r['Recommended Action'] })),
                 from: day(set.B6 && set.B6.v), to: day(set.B7 && set.B7.v)
             };
-            const ds = c.items.map(i => i.d).filter(Boolean).sort(); c.from = c.from || ds[0]; c.to = c.to || ds[ds.length - 1]; return c
+            const ds = c.items.map(i => i.d).filter(Boolean).sort();
+            const out = c.from ? ds.filter(x => x < c.from || x > c.to).length : 0; if (out > ds.length / 2) c.bad = `${out} dari ${ds.length} konten (${ds[0]} sampai ${ds[ds.length - 1]}) berada di luar periode report ${c.from} sampai ${c.to}. Perbaiki tanggal di sheet 00 Guide & Settings, jalankan Refresh, lalu unggah ulang.`; c.from = c.from || ds[0]; c.to = c.to || ds[ds.length - 1]; return c
         }
         $('file').onchange = async e => {
             const file = e.target.files[0]; if (!file) return; $('msg').textContent = 'Membaca file…';
@@ -715,7 +718,7 @@ ${early.length ? `<div class="card warn">${early.length} video ber-GMV (${rp(sum
             V_.sample += follow;
             V_.skor = `<div class="card"><h2>Creator Scoring</h2><small>Dari report terbaru, seluruh periode (tidak ikut filter). A: skor ≥90, B: 80 sampai &lt;90, C: ber-GMV &lt;80, D: GMV 0 ada video, E: tanpa video valid.</small><div class="row">${[...'ABCDE'].map(g => `<span class="tag g${g}">${g}: ${(d.score || []).filter(x => x.grade == g).length}</span>`).join('')}</div>${table(['Kreator', 'Grade', 'Skor', 'Video', 'GMV video'], [...(d.score || [])].sort((a, b) => b.s - a.s).map(x => [esc(x.c), `<span class="tag g${x.grade}">${x.grade}</span>`, x.s, x.v, rp(x.g)]))}</div>`;
             V_.produk = `<div class="card"><h2>GMV affiliate per produk (Video + LIVE)</h2><small>Dari report terbaru, seluruh periode. GMV konten multi-produk tidak dialokasikan.</small>${table(['Produk', 'Kreator sample', 'GMV affiliate'], [...(d.alloc || [])].sort((a, b) => b.g - a.g).map(x => [esc(x.n), x.sm, rp(x.g)]))}</div><div class="card"><h2>Produk</h2><small>Dari sheet PD: total periode export dari report terbaru yang dipilih, tidak ikut filter tanggal.</small>${table(['Produk', 'Terjual', 'GMV'], [...d.products].sort((a, b) => b.g - a.g).map(p => [esc(p.n), f(p.q), rp(p.g)]))}</div>`;
-            const noBar = view == 'produk' || view == 'skor'; const stale = (view == 'skor' && !d.score?.length) || (view == 'produk' && !d.alloc?.length); $('app').innerHTML = (stale ? '<div class="card warn">Data ini belum memuat bagian tersebut. Klik Unggah report dan pilih lagi file .xlsx-nya. Kalau tetap kosong, cek sheet Creator Scoring dan Product Analysis di file itu.</div>' : '') + (noBar ? '' : bar) + V_[view]; enhance();
+            const noBar = view == 'produk' || view == 'skor'; const bad = Object.entries(db[brand].files).filter(([n, x]) => x.bad && (!sel || n == sel)).map(([n, x]) => `<div class="card warn"><b>${esc(n)}</b>: ${x.bad}</div>`).join(''); const stale = (view == 'skor' && !d.score?.length) || (view == 'produk' && !d.alloc?.length); $('app').innerHTML = bad + (stale ? '<div class="card warn">Data ini belum memuat bagian tersebut. Klik Unggah report dan pilih lagi file .xlsx-nya. Kalau tetap kosong, cek sheet Creator Scoring dan Product Analysis di file itu.</div>' : '') + (noBar ? '' : bar) + V_[view]; enhance();
             if (noBar) return;
             $('per').onchange = e => { tab = e.target.value; if (tab == 'all') { from = d.from; to = d.to } else { const [y, m] = tab.split('-'); from = tab + '-01'; to = tab + '-' + pad(new Date(y, m, 0).getDate()) } render() };
             for (const id of ['from', 'to']) $(id).onchange = e => { if (!e.target.value) return; id == 'from' ? from = e.target.value : to = e.target.value; tab = ''; render() };
