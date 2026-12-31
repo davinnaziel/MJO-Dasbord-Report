@@ -597,9 +597,7 @@
         body.client #addbox,
         body.client header .up,
         body.client .more,
-        body.client .adm,
-        body.client #info,
-        body.client label:has(#after) {
+        body.client #info {
             display: none
         }
 
@@ -717,10 +715,10 @@
         async function load() {
             admin = must(await sb.from('admins').select('user_id')).length > 0; document.body.classList.toggle('client', !admin);
             const brands = must(await sb.from('brands').select('id,name').order('name')), reps = must(await sb.from('reports').select('id,brand_id,file_name,status,data,uploaded_at').order('uploaded_at'));
-            const inner = admin ? must(await sb.from('report_internal').select('report_id,data')) : [];
+            const inner = must(await sb.from('report_internal').select('report_id,data'));
             db = {}; brands.forEach(b => { const files = {}; reps.filter(x => x.brand_id == b.id).forEach(x => { files[x.file_name] = { samples: [], reach: [], score: [], finds: [], ...x.data, ...inner.find(i => i.report_id == x.id)?.data, at: Date.parse(x.uploaded_at), id: x.id, status: x.status } }); db[b.name] = { id: b.id, files } });
             if (!db[brand]) { brand = Object.keys(db)[0]; sel = '' } if (brand && !db[brand].files[sel]) sel = '';
-            if (!admin && (view == 'sample' || view == 'skor')) view = 'ringkasan'; reset(); render()
+            reset(); render()
         }
         function reset() { const d = current(); tab = 'all'; if (d) { from = d.from; to = d.to } }
         $('rep').onchange = e => { sel = e.target.value; armed = false; reset(); render() };
@@ -755,7 +753,7 @@
             })
         }
         function render() {
-            $('nav').innerHTML = Object.entries(VIEWS).filter(([k]) => admin || (k != 'sample' && k != 'skor')).map(([k, v]) => `<button data-v="${k}" ${view == k ? 'aria-current="page"' : ''}><span aria-hidden="true">${ICON[k]}</span> ${v}</button>`).join(''); $('title').textContent = (brand ? brand + ' · ' : '') + VIEWS[view];
+            $('nav').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}" ${view == k ? 'aria-current="page"' : ''}><span aria-hidden="true">${ICON[k]}</span> ${v}</button>`).join(''); $('title').textContent = (brand ? brand + ' · ' : '') + VIEWS[view];
             document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { view = b.dataset.v; render() });
             $('brands').innerHTML = Object.keys(db).map(b => `<button data-b="${esc(b)}" ${b == brand ? 'aria-current="page"' : ''}>${esc(b)}</button>`).join('') || '<small>Belum ada</small>';
             document.querySelectorAll('[data-b]').forEach(x => x.onclick = () => { brand = x.dataset.b; reset(); render() });
@@ -784,7 +782,7 @@
 <div class="card hero"><span>Total GMV affiliate</span><b>${rp(sum(it))}</b><small>Video ${Math.round(sum(V) / (sum(it) || 1) * 100)}% · LIVE ${Math.round(sum(L) / (sum(it) || 1) * 100)}% · ${f(sum(it, 'o'))} pesanan</small></div>
 <div class="kpis">${kp.slice(1).map(k => `<div class="card"><span>${k[0]}</span><b>${k[1]}</b></div>`).join('')}</div>
 <div class="card adm" style="margin-top:12px"><h2>Perlu perhatian</h2>${pending.length ? `<p><span class="tag HIGH">HIGH</span> ${pending.length} sample belum diposting. Lihat menu Sample.</p>` : ''}<p><span class="tag MEDIUM">INFO</span> Posting rate sample: ${smp.length ? Math.round((smp.length - pending.length) / smp.length * 100) + '%' : '-'}</p>${(d.finds || []).filter(x => !/belum posting|posting rate/i.test(x.t)).map(x => `<p><span class="tag ${esc(x.p)}">${esc(x.p)}</span> <b>${esc(x.t)}</b>: ${esc(x.e)}<br><small>${esc(x.a)} (seluruh periode report)</small></p>`).join('')}</div>
-<div class="two">${bar2('Video vs LIVE', sum(V), 'Video', sum(L), 'LIVE')}${admin ? bar2('Sample vs non-sample', sum(S), 'Sample', sum(N), 'Non-sample') : ''}</div>
+<div class="two">${bar2('Video vs LIVE', sum(V), 'Video', sum(L), 'LIVE')}${bar2('Sample vs non-sample', sum(S), 'Sample', sum(N), 'Non-sample')}</div>
 <div class="card" style="margin-top:10px"><h2>GMV per tanggal posting</h2><div class="leg"><span><em></em>Video</span><span><em class="c"></em>LIVE</span></div><small>Puncak sumbu: ${rp(max)}. Garis bantu tiap 25%.</small><svg viewBox="0 0 1000 170" preserveAspectRatio="none">${[10, 50, 90, 130, 170].map(y => `<line x1="0" x2="1000" y1="${y}" y2="${y}" stroke="#ffffff18"/>`).join('')}${bars}</svg><small>${ks[0] || ''} sampai ${ks[ks.length - 1] || ''}</small></div>
 ${early.length ? `<div class="card warn">${early.length} video ber-GMV (${rp(sum(early))}) diposting sebelum order sample kreatornya. Cek sebelum diklaim sebagai hasil sample.</div>` : ''}
 `;
