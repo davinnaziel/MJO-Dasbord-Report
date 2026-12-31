@@ -602,6 +602,30 @@
         body.client label:has(#after) {
             display: none
         }
+
+        input,
+        select,
+        button {
+            box-sizing: border-box;
+            max-width: 100%
+        }
+
+        .side {
+            overflow-x: hidden
+        }
+
+        #addbox input {
+            display: block;
+            margin: 0 0 8px
+        }
+
+        .side #add {
+            display: block;
+            text-align: center;
+            background: var(--lime);
+            color: #0b1a10;
+            font-weight: 800
+        }
     </style>
 </head>
 
