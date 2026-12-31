@@ -12,6 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap"
         rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
     <style>
         :root {
             color-scheme: dark;
@@ -572,10 +573,45 @@
             border: 1px solid #ffffff33;
             flex: none
         }
+
+        [hidden] {
+            display: none !important
+        }
+
+        body.locked .side,
+        body.locked .wrap {
+            display: none
+        }
+
+        #login {
+            max-width: 340px;
+            margin: 18vh auto;
+            display: grid;
+            gap: 10px
+        }
+
+        #login h1 {
+            margin: 0
+        }
+
+        body.client #addbox,
+        body.client header .up,
+        body.client .more,
+        body.client .adm,
+        body.client #info,
+        body.client label:has(#after) {
+            display: none
+        }
     </style>
 </head>
 
-<body>
+<body class="locked">
+    <form id="login" class="card" hidden>
+        <h1>Masuk</h1><input id="em" type="email" placeholder="Email" aria-label="Email" autocomplete="username"
+            required><input id="pw" type="password" placeholder="Password" aria-label="Password"
+            autocomplete="current-password" required><button class="up">Masuk</button>
+        <div id="lerr" class="warn" role="alert"></div>
+    </form>
     <div id="shade"></div>
     <aside class="side" id="side">
         <div class="logo"><img
@@ -590,11 +626,12 @@
     </aside>
     <div class="wrap">
         <header><button id="menu" aria-label="Buka menu" aria-expanded="false">☰</button>
-            <h1 id="title">Ringkasan</h1><select id="rep" aria-label="Report"></select><label class="up">Unggah
-                report<input id="file" type="file" accept=".xlsx" hidden></label><button id="pdf">Cetak / PDF</button>
+            <h1 id="title">Ringkasan</h1><select id="rep" aria-label="Report"></select><button id="pub"
+                hidden></button><label class="up">Unggah report<input id="file" type="file" accept=".xlsx"
+                    hidden></label><button id="pdf">Cetak / PDF</button>
             <details class="more">
                 <summary aria-label="Menu lainnya">⋯</summary><button id="del">Hapus</button>
-            </details>
+            </details><button id="out">Keluar</button>
         </header>
         <main><small id="info"></small>
             <div id="msg" class="warn" role="status"></div>
@@ -603,10 +640,11 @@
         <footer><span>© 2027 MJO Management</span></footer>
     </div>
     <script>
-        const $ = i => document.getElementById(i), KEY = 'mjo-v1'; let db = {}, brand, sel = '', from, to, tab = 'all', after = false, view = 'ringkasan';
+        const $ = i => document.getElementById(i), sb = supabase.createClient('https://rgwuidkplkmbrddyvjiq.supabase.co', 'sb_publishable_IoKBwq8o3Pow6y6Sij2wRA_V7Jea9y2'); let admin = false;
+        const must = r => { if (r.error) throw r.error; return r.data }, fail = e => { $('msg').textContent = 'Gagal: ' + e.message };
+        let db = {}, brand, sel = '', from, to, tab = 'all', after = false, view = 'ringkasan';
         const ICON = { ringkasan: '▦', sample: '◎', konten: '▶', produk: '◆', skor: '★' };
         const VIEWS = { ringkasan: 'Ringkasan', sample: 'Sample & follow-up', konten: 'Kreator & konten', produk: 'Produk', skor: 'Creator Scoring' };
-        try { db = JSON.parse(localStorage.getItem(KEY)) || {} } catch (e) { }
         const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
         const num = v => typeof v == 'number' ? v : +String(v ?? '').replace(/[^\d-]/g, '') || 0;
         const rp = n => 'Rp' + Math.round(n).toLocaleString('id-ID'), f = n => n.toLocaleString('id-ID'), low = s => String(s ?? '').trim().replace(/^@/, '').toLowerCase();
@@ -639,8 +677,11 @@
             const file = e.target.files[0]; if (!file) return; $('msg').textContent = 'Membaca file…';
             try {
                 const data = parse(XLSX.read(await file.arrayBuffer(), { cellDates: true }));
-                if (!brand) throw Error('tambah atau pilih brand dulu.'); sel = file.name; data.at = Date.now(); db[brand].files[sel] = data; reset(); $('msg').textContent = '';
-                save(); render()
+                if (!admin) throw Error('hanya tim MJO yang bisa mengunggah.'); if (!brand) throw Error('tambah atau pilih brand dulu.'); if (!data.from || !data.to) throw Error('periode report tidak ditemukan.');
+                const { samples, reach, score, finds, ...open } = data; $('msg').textContent = 'Menyimpan…';
+                const row = must(await sb.from('reports').upsert({ brand_id: db[brand].id, file_name: file.name, period_from: open.from, period_to: open.to, status: 'draft', data: open, uploaded_at: new Date().toISOString() }, { onConflict: 'brand_id,file_name' }).select('id').single());
+                must(await sb.from('report_internal').upsert({ report_id: row.id, data: { samples, reach, score, finds } }));
+                sel = file.name; await load(); $('msg').textContent = 'Tersimpan sebagai draft. Cek angkanya, lalu klik Terbitkan.'
             }
             catch (x) { $('msg').textContent = 'Gagal membaca: ' + x.message } e.target.value = ''
         };
@@ -649,7 +690,14 @@
             return { ...b, score: b.score?.length ? b.score : a.score, alloc: b.alloc?.length ? b.alloc : a.alloc, finds: b.finds?.length ? b.finds : a.finds, items: [...a.items.filter(keep), ...b.items], samples: [...a.samples.filter(keep), ...b.samples], reach: [...new Set([...a.reach, ...b.reach])], from: a.from < b.from ? a.from : b.from, to: a.to > b.to ? a.to : b.to }
         }
         function current() { const b = db[brand]; if (!b) return; if (sel) return b.files[sel]; const a = Object.values(b.files).sort((x, y) => (x.at || 0) - (y.at || 0)); return a.length ? a.reduce(merge, null) : undefined }
-        function save() { try { localStorage.setItem(KEY, JSON.stringify(db)) } catch (e) { $('msg').textContent = 'Perubahan tidak bisa disimpan di browser ini.' } }
+        async function load() {
+            admin = must(await sb.from('admins').select('user_id')).length > 0; document.body.classList.toggle('client', !admin);
+            const brands = must(await sb.from('brands').select('id,name').order('name')), reps = must(await sb.from('reports').select('id,brand_id,file_name,status,data,uploaded_at').order('uploaded_at'));
+            const inner = admin ? must(await sb.from('report_internal').select('report_id,data')) : [];
+            db = {}; brands.forEach(b => { const files = {}; reps.filter(x => x.brand_id == b.id).forEach(x => { files[x.file_name] = { samples: [], reach: [], score: [], finds: [], ...x.data, ...inner.find(i => i.report_id == x.id)?.data, at: Date.parse(x.uploaded_at), id: x.id, status: x.status } }); db[b.name] = { id: b.id, files } });
+            if (!db[brand]) { brand = Object.keys(db)[0]; sel = '' } if (brand && !db[brand].files[sel]) sel = '';
+            if (!admin && (view == 'sample' || view == 'skor')) view = 'ringkasan'; reset(); render()
+        }
         function reset() { const d = current(); tab = 'all'; if (d) { from = d.from; to = d.to } }
         $('rep').onchange = e => { sel = e.target.value; armed = false; reset(); render() };
         const drawer = o => { document.body?.classList.toggle('open', o); $('menu').ariaExpanded = String(o) };
@@ -657,8 +705,15 @@
         $('side').onclick = e => { if (e.target.closest('[data-v],[data-b]')) drawer(false) };
         document.onkeydown = e => { if (e.key == 'Escape') drawer(false) };
         $('pdf').onclick = () => window.print(); if (/claude/.test(location.hostname)) $('pdf').hidden = true;
-        $('add').onclick = () => { $('addbox').open = false; const n = $('nb').value.trim().toUpperCase(); if (!n) return; db[n] = db[n] || { files: {} }; brand = n; sel = ''; $('nb').value = ''; $('msg').textContent = ''; save(); reset(); render() };
-        let armed = false; $('del').onclick = () => { if (!brand) return; if (!armed) { armed = true; $('del').textContent = 'Klik lagi untuk hapus ' + (sel ? 'report ini' : 'brand ' + brand); return } armed = false; if (sel) delete db[brand].files[sel]; else { delete db[brand]; brand = Object.keys(db)[0] } sel = ''; save(); reset(); render() };
+        $('add').onclick = async () => { const n = $('nb').value.trim().toUpperCase(); if (!n) return; try { must(await sb.from('brands').insert({ name: n })); $('addbox').open = false; $('nb').value = ''; $('msg').textContent = ''; brand = n; sel = ''; await load() } catch (e) { fail(e) } };
+        let armed = false; $('del').onclick = async () => {
+            if (!brand) return; if (!armed) { armed = true; $('del').textContent = 'Klik lagi untuk hapus ' + (sel ? 'report ini' : 'brand ' + brand); return } armed = false;
+            try { must(sel ? await sb.from('reports').delete().eq('id', db[brand].files[sel].id) : await sb.from('brands').delete().eq('id', db[brand].id)); sel = ''; await load() } catch (e) { fail(e) }
+        };
+        $('pub').onclick = async () => {
+            const x = db[brand].files[sel]; if (x.status != 'published' && x.bad) { $('msg').textContent = 'Perbaiki periode report sebelum diterbitkan.'; return }
+            try { must(await sb.from('reports').update({ status: x.status == 'published' ? 'draft' : 'published' }).eq('id', x.id)); $('msg').textContent = ''; await load() } catch (e) { fail(e) }
+        };
         const table = (h, r) => `<table><tr>${h.map((x, i) => `<th class="${i ? 'n' : ''}">${x}</th>`).join('')}</tr>${r.map(a => `<tr>${a.map((x, i) => `<td class="${i ? 'n' : ''}">${x}</td>`).join('')}</tr>`).join('') || '<tr><td>Tidak ada data di rentang ini.</td></tr>'}</table>`;
         const bar2 = (title, a, an, b, bn) => { const p = Math.round(a / ((a + b) || 1) * 100); return `<div class="card"><h2>${title}</h2><div class="split"><i style="width:${p}%"></i></div><div class="leg"><span><em></em>${an} ${p}%<br><b>${rp(a)}</b></span><span><em class="c"></em>${bn} ${100 - p}%<br><b>${rp(b)}</b></span></div></div>` };
         function enhance() {
@@ -676,14 +731,16 @@
             })
         }
         function render() {
-            $('nav').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}" ${view == k ? 'aria-current="page"' : ''}><span aria-hidden="true">${ICON[k]}</span> ${v}</button>`).join(''); $('title').textContent = (brand ? brand + ' · ' : '') + VIEWS[view];
+            $('nav').innerHTML = Object.entries(VIEWS).filter(([k]) => admin || (k != 'sample' && k != 'skor')).map(([k, v]) => `<button data-v="${k}" ${view == k ? 'aria-current="page"' : ''}><span aria-hidden="true">${ICON[k]}</span> ${v}</button>`).join(''); $('title').textContent = (brand ? brand + ' · ' : '') + VIEWS[view];
             document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { view = b.dataset.v; render() });
             $('brands').innerHTML = Object.keys(db).map(b => `<button data-b="${esc(b)}" ${b == brand ? 'aria-current="page"' : ''}>${esc(b)}</button>`).join('') || '<small>Belum ada</small>';
             document.querySelectorAll('[data-b]').forEach(x => x.onclick = () => { brand = x.dataset.b; reset(); render() });
             $('del').textContent = sel ? 'Hapus report ini' : 'Hapus brand ini'; armed = false;
             const ats = brand ? Object.entries(db[brand].files).filter(([n]) => !sel || n == sel).map(([, x]) => x.at || 0) : []; const at = Math.max(0, ...ats); $('info').textContent = at ? 'Terakhir diunggah: ' + new Date(at).toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' }) : '';
             const files = brand ? Object.keys(db[brand].files) : []; $('rep').innerHTML = '<option value="">Semua report</option>' + files.map(n => `<option ${n == sel ? 'selected' : ''} value="${esc(n)}">${esc(n)}</option>`).join('');
-            const d = current(); if (!d) { $('app').innerHTML = `<div class="card"><h2>Mulai dalam 3 langkah</h2>${[['Tambah brand', brand], ['Unggah report .xlsx', 0], ['Lihat hasil di menu samping', 0]].map(([t, ok], i) => `<p><span class="tag ${ok ? 'gA' : ''}">${ok ? '✓' : i + 1}</span> ${t}</p>`).join('')}<small>File dibaca dan disimpan di browser ini saja.</small></div>`; return }
+            $('pub').hidden = !(admin && sel); if (sel) $('pub').textContent = db[brand].files[sel].status == 'published' ? 'Tarik dari klien' : 'Terbitkan';
+            if (admin) [...$('rep').options || []].forEach(o => { const x = o.value && db[brand].files[o.value]; if (x && x.status != 'published') o.text = o.value + ' (draft)' });
+            const d = current(); if (!d) { if (!admin) { $('app').innerHTML = '<div class="card">Belum ada report yang diterbitkan untuk akun ini.</div>'; return } $('app').innerHTML = `<div class="card"><h2>Mulai dalam 3 langkah</h2>${[['Tambah brand', brand], ['Unggah report .xlsx', 0], ['Lihat hasil di menu samping', 0]].map(([t, ok], i) => `<p><span class="tag ${ok ? 'gA' : ''}">${ok ? '✓' : i + 1}</span> ${t}</p>`).join('')}<small>File dibaca di browser, hasilnya disimpan di database.</small></div>`; return }
             const first = {}; d.samples.forEach(s => { if (s.d && (!first[s.c] || s.d < first[s.c])) first[s.c] = s.d });
             const full = from <= d.from && to >= d.to, inR = x => x ? x >= from && x <= to : full;
             const it = d.items.filter(i => inR(i.d)), isS = i => i.c in first && (!after || (i.d && i.d >= first[i.c]));
@@ -702,8 +759,8 @@
             V_.ringkasan = `<p><small>Filter memakai tanggal posting video dan mulai LIVE, bukan tanggal transaksi. Konten tanpa tanggal hanya dihitung pada periode penuh.</small></p>
 <div class="card hero"><span>Total GMV affiliate</span><b>${rp(sum(it))}</b><small>Video ${Math.round(sum(V) / (sum(it) || 1) * 100)}% · LIVE ${Math.round(sum(L) / (sum(it) || 1) * 100)}% · ${f(sum(it, 'o'))} pesanan</small></div>
 <div class="kpis">${kp.slice(1).map(k => `<div class="card"><span>${k[0]}</span><b>${k[1]}</b></div>`).join('')}</div>
-<div class="card" style="margin-top:12px"><h2>Perlu perhatian</h2>${pending.length ? `<p><span class="tag HIGH">HIGH</span> ${pending.length} sample belum diposting. Lihat menu Sample.</p>` : ''}<p><span class="tag MEDIUM">INFO</span> Posting rate sample: ${smp.length ? Math.round((smp.length - pending.length) / smp.length * 100) + '%' : '-'}</p>${(d.finds || []).filter(x => !/belum posting|posting rate/i.test(x.t)).map(x => `<p><span class="tag ${esc(x.p)}">${esc(x.p)}</span> <b>${esc(x.t)}</b>: ${esc(x.e)}<br><small>${esc(x.a)} (seluruh periode report)</small></p>`).join('')}</div>
-<div class="two">${bar2('Video vs LIVE', sum(V), 'Video', sum(L), 'LIVE')}${bar2('Sample vs non-sample', sum(S), 'Sample', sum(N), 'Non-sample')}</div>
+<div class="card adm" style="margin-top:12px"><h2>Perlu perhatian</h2>${pending.length ? `<p><span class="tag HIGH">HIGH</span> ${pending.length} sample belum diposting. Lihat menu Sample.</p>` : ''}<p><span class="tag MEDIUM">INFO</span> Posting rate sample: ${smp.length ? Math.round((smp.length - pending.length) / smp.length * 100) + '%' : '-'}</p>${(d.finds || []).filter(x => !/belum posting|posting rate/i.test(x.t)).map(x => `<p><span class="tag ${esc(x.p)}">${esc(x.p)}</span> <b>${esc(x.t)}</b>: ${esc(x.e)}<br><small>${esc(x.a)} (seluruh periode report)</small></p>`).join('')}</div>
+<div class="two">${bar2('Video vs LIVE', sum(V), 'Video', sum(L), 'LIVE')}${admin ? bar2('Sample vs non-sample', sum(S), 'Sample', sum(N), 'Non-sample') : ''}</div>
 <div class="card" style="margin-top:10px"><h2>GMV per tanggal posting</h2><div class="leg"><span><em></em>Video</span><span><em class="c"></em>LIVE</span></div><small>Puncak sumbu: ${rp(max)}. Garis bantu tiap 25%.</small><svg viewBox="0 0 1000 170" preserveAspectRatio="none">${[10, 50, 90, 130, 170].map(y => `<line x1="0" x2="1000" y1="${y}" y2="${y}" stroke="#ffffff18"/>`).join('')}${bars}</svg><small>${ks[0] || ''} sampai ${ks[ks.length - 1] || ''}</small></div>
 ${early.length ? `<div class="card warn">${early.length} video ber-GMV (${rp(sum(early))}) diposting sebelum order sample kreatornya. Cek sebelum diklaim sebagai hasil sample.</div>` : ''}
 `;
@@ -724,8 +781,10 @@ ${early.length ? `<div class="card warn">${early.length} video ber-GMV (${rp(sum
             for (const id of ['from', 'to']) $(id).onchange = e => { if (!e.target.value) return; id == 'from' ? from = e.target.value : to = e.target.value; tab = ''; render() };
             $('after').onchange = e => { after = e.target.checked; render() }
         }
-        for (const k in db) if (db[k].items) db[k] = { files: { 'Report awal': db[k] } };
-        brand = Object.keys(db)[0]; if (brand) reset(); render();
+        const start = async s => { document.body.classList.toggle('locked', !s); $('login').hidden = !!s; if (s) try { await load() } catch (e) { fail(e) } };
+        $('login').onsubmit = async e => { e.preventDefault(); $('lerr').textContent = ''; const { data, error } = await sb.auth.signInWithPassword({ email: $('em').value.trim(), password: $('pw').value }); if (error) { $('lerr').textContent = 'Email atau password salah, atau koneksi bermasalah.'; return } $('pw').value = ''; start(data.session) };
+        $('out').onclick = async () => { await sb.auth.signOut(); location.reload() };
+        sb.auth.getSession().then(({ data }) => start(data.session));
     </script>
 </body>
 
