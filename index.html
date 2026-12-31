@@ -702,7 +702,7 @@
             try {
                 const data = parse(XLSX.read(await file.arrayBuffer(), { cellDates: true }));
                 if (!admin) throw Error('hanya tim MJO yang bisa mengunggah.'); if (!brand) throw Error('tambah atau pilih brand dulu.'); if (!data.from || !data.to) throw Error('periode report tidak ditemukan.');
-                const { samples, reach, score, finds, ...open } = data; $('msg').textContent = 'Menyimpan…';
+                const { samples, reach, score, finds, ...open } = JSON.parse(JSON.stringify(data, (k, v) => typeof v == 'string' ? v.replace(/[\u0000\p{Surrogate}]/gu, '') : v)); $('msg').textContent = 'Menyimpan…';
                 const row = must(await sb.from('reports').upsert({ brand_id: db[brand].id, file_name: file.name, period_from: open.from, period_to: open.to, status: 'draft', data: open, uploaded_at: new Date().toISOString() }, { onConflict: 'brand_id,file_name' }).select('id').single());
                 must(await sb.from('report_internal').upsert({ report_id: row.id, data: { samples, reach, score, finds } }));
                 sel = file.name; await load(); $('msg').textContent = 'Tersimpan sebagai draft. Cek angkanya, lalu klik Terbitkan.'
